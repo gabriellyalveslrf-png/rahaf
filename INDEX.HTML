@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Rahaf Princesa</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Fredoka', system-ui, sans-serif;
+      background: #1e1b4b;
+      touch-action: none;
+    }
+
+    .game-shell {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .hud-pill {
+      background: rgba(255, 255, 255, 0.92);
+      border: 3px solid #f9a8d4;
+      box-shadow: 0 4px 0 rgba(190, 24, 93, 0.2);
+      border-radius: 999px;
+    }
+
+    .bubble-btn {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
+    }
+    .bubble-btn:active, .bubble-btn.pressed {
+      transform: translateY(3px) scale(0.95);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+    }
+
+    #canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Cut-scene da Princesa Lamis */
+    @keyframes lamisBounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      45% { transform: translateY(-16px) scale(1.04); }
+      75% { transform: translateY(-5px) scale(0.98); }
+    }
+    .lamis-anim {
+      animation: lamisBounce 1.5s ease-in-out infinite;
+    }
+
+    @keyframes floatSparkle {
+      0%, 100% { transform: translateY(0) rotate(0deg) scale(1); opacity: 0.9; }
+      50% { transform: translateY(-8px) rotate(12deg) scale(1.2); opacity: 1; }
+    }
+    .sparkle-float {
+      animation: floatSparkle 1.8s ease-in-out infinite;
+    }
+
+    .overlay-panel {
+      backdrop-filter: blur(8px);
+      transition: opacity 0.22s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .overlay-panel.hidden-panel {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.95);
+    }
+
+    .cute-scroll::-webkit-scrollbar { width: 8px; }
+    .cute-scroll::-webkit-scrollbar-track { background: #fdf2f8; border-radius: 999px; }
+    .cute-scroll::-webkit-scrollbar-thumb { background: #f472b6; border-radius: 999px; }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <!-- HUD Superior -->
+    <header class="relative z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-gradient-to-r from-pink-500/95 via-fuchsia-500/95 to-purple-500/95 border-b-4 border-amber-200">
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div class="hud-pill px-3 py-1 text-xs sm:text-sm font-bold text-pink-700 flex items-center gap-1">
+          <span>👑</span> <span id="hud-level">Fase 1/25</span>
+        </div>
+        <div class="hud-pill px-3 py-1 text-xs sm:text-sm font-bold text-amber-600 flex items-center gap-1">
+          <span>🪙</span> <span id="hud-coins">0</span>
+        </div>
+        <div class="hud-pill px-3 py-1 text-xs sm:text-sm font-bold text-rose-600 flex items-center gap-1">
+          <span>❤️</span> <span id="hud-lives">5</span>
+        </div>
+        <div class="hud-pill px-3 py-1 text-xs sm:text-sm font-bold text-purple-700 flex items-center gap-1">
+          <span>⭐</span> <span id="hud-score">0</span>
+        </div>
+        <div id="hud-power" class="hidden hud-pill px-3 py-1 text-xs sm:text-sm font-bold text-fuchsia-700 items-center gap-1">
+          <span id="hud-power-icon">✨</span> <span id="hud-power-label">Coroa</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button onclick="openLevelSelect()" class="bubble-btn bg-amber-300 text-amber-950 border-2 border-white rounded-full px-3 py-1 text-xs sm:text-sm font-bold cursor-pointer">
+          🗺️ Fases
+        </button>
+        <button onclick="restartLevel()" class="bubble-btn bg-sky-400 text-white border-2 border-white rounded-full px-2.5 py-1 text-xs sm:text-sm font-bold cursor-pointer" title="Reiniciar fase">
+          🔄
+        </button>
+        <button id="btn-mute" onclick="toggleMute()" class="bubble-btn bg-white text-pink-600 border-2 border-pink-200 rounded-full w-9 h-9 text-sm font-bold flex items-center justify-center cursor-pointer" title="Som">
+          🔊
+        </button>
+        <button id="btn-pause" onclick="togglePause()" class="bubble-btn bg-white text-purple-600 border-2 border-purple-200 rounded-full w-9 h-9 text-sm font-bold flex items-center justify-center cursor-pointer" title="Pausar">
+          ⏸️
+        </button>
+      </div>
+    </header>
+
+    <!-- Área do Jogo -->
+    <main id="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Controles Touch na Tela -->
+      <div id="touch-controls" class="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex items-end justify-between px-4 sm:px-6">
+        <div class="pointer-events-auto flex items-center gap-2.5">
+          <button id="touch-left" class="bubble-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/90 border-4 border-pink-300 text-pink-600 text-2xl font-bold flex items-center justify-center">◀</button>
+          <button id="touch-right" class="bubble-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/90 border-4 border-pink-300 text-pink-600 text-2xl font-bold flex items-center justify-center">▶</button>
+        </div>
+        <div class="pointer-events-auto flex items-center gap-2.5">
+          <button id="touch-jump" class="bubble-btn px-5 h-14 sm:h-16 rounded-3xl bg-gradient-to-b from-pink-400 to-fuchsia-500 border-4 border-amber-200 text-white text-base sm:text-lg font-bold flex items-center justify-center gap-1">
+            <span>⬆️</span> <span>PULAR</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Menu Inicial / Título -->
+      <div id="start-overlay" class="overlay-panel fixed inset-0 z-30 bg-purple-950/65 flex items-center justify-center p-4">
+        <div class="bg-white border-4 border-pink-300 rounded-3xl p-6 max-w-md w-full text-center shadow-2xl">
+          <div class="flex justify-center mb-2">
+            <!-- Ilustração SVG da Princesa Rahaf -->
+            <svg viewBox="0 0 120 120" class="w-24 h-24 drop-shadow">
+              <circle cx="60" cy="60" r="54" fill="#fdf2f8" stroke="#f9a8d4" stroke-width="4"/>
+              <path d="M32 45 Q60 12 88 45 L94 84 L26 84 Z" fill="#ec4899"/>
+              <circle cx="60" cy="54" r="24" fill="#fde0c8"/>
+              <path d="M36 46 Q60 18 84 46 Q74 34 60 36 Q46 34 36 46 Z" fill="#78350f"/>
+              <circle cx="51" cy="55" r="3.5" fill="#1e293b"/>
+              <circle cx="69" cy="55" r="3.5" fill="#1e293b"/>
+              <path d="M53 65 Q60 72 67 65" fill="none" stroke="#be185d" stroke-width="3" stroke-linecap="round"/>
+              <polygon points="40,34 48,18 60,28 72,18 80,34" fill="#fde047" stroke="#f59e0b" stroke-width="2.5"/>
+              <path d="M34 86 L86 86 L98 112 L22 112 Z" fill="#f472b6" stroke="#fff" stroke-width="3"/>
+            </svg>
+          </div>
+          <h1 class="text-3xl font-bold bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 bg-clip-text text-transparent">
+            Rahaf Princesa
+          </h1>
+          <p class="text-sm text-purple-700 font-medium mt-1">
+            25 fases mágicas estilo retrô! Pule duplo, derrote inimigos, pegue a Coroa Mágica e comemore com a Princesa Lamis.
+          </p>
+          <div class="mt-4 flex flex-col gap-2.5">
+            <button onclick="startGame()" class="bubble-btn w-full py-3 rounded-2xl bg-gradient-to-r from-pink-500 to-fuchsia-500 border-3 border-amber-200 text-white font-bold text-lg cursor-pointer">
+              ▶️ Jogar Agora
+            </button>
+            <button onclick="openLevelSelect()" class="bubble-btn w-full py-2.5 rounded-2xl bg-amber-100 border-3 border-amber-300 text-amber-900 font-bold text-sm cursor-pointer">
+              🗺️ Selecionar Fase (1–25)
+            </button>
+          </div>
+          <p class="text-xs text-pink-500 font-semibold mt-3">
+            Teclado: ← → / A D para andar • Espaço / W / ↑ para pular (duplo!)
+          </p>
+        </div>
+      </div>
+
+      <!-- Seleção de Fases (1-25) -->
+      <div id="levels-overlay" class="overlay-panel hidden-panel fixed inset-0 z-40 bg-purple-950/70 flex items-center justify-center p-4">
+        <div class="bg-white border-4 border-pink-300 rounded-3xl p-5 max-w-xl w-full max-h-[86vh] flex flex-col shadow-2xl">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xl sm:text-2xl font-bold text-pink-600 flex items-center gap-2">
+              <span>🗺️</span> Selecionar Fase (1–25)
+            </h2>
+            <button onclick="closeLevelSelect()" class="bubble-btn w-9 h-9 rounded-full bg-pink-100 text-pink-600 font-bold cursor-pointer">✕</button>
+          </div>
+          <div id="levels-grid" class="cute-scroll grid grid-cols-5 gap-2.5 overflow-y-auto p-1"></div>
+          <div class="mt-3 flex items-center justify-between text-xs text-purple-600 font-semibold">
+            <span id="levels-progress-text">Progresso salvo automaticamente</span>
+            <button onclick="resetProgress()" class="text-rose-500 underline cursor-pointer">Resetar progresso</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pausa / Game Over -->
+      <div id="status-overlay" class="overlay-panel hidden-panel fixed inset-0 z-40 bg-purple-950/70 flex items-center justify-center p-4">
+        <div class="bg-white border-4 border-pink-300 rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl">
+          <div id="status-icon" class="text-5xl mb-2">⏸️</div>
+          <h2 id="status-title" class="text-2xl font-bold text-pink-600">Jogo Pausado</h2>
+          <p id="status-desc" class="text-sm text-purple-700 mt-1">Respire fundo e continue sua aventura real!</p>
+          <div class="mt-4 flex flex-col gap-2">
+            <button id="status-primary-btn" onclick="resumeOrRetry()" class="bubble-btn w-full py-2.5 rounded-2xl bg-gradient-to-r from-pink-500 to-fuchsia-500 text-white font-bold cursor-pointer">
+              Continuar
+            </button>
+            <button onclick="openLevelSelect()" class="bubble-btn w-full py-2 rounded-2xl bg-amber-100 text-amber-900 font-bold text-sm cursor-pointer">
+              🗺️ Escolher Fase
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cut-scene Comemorativa da Princesa Lamis -->
+      <div id="lamis-overlay" class="overlay-panel hidden-panel fixed inset-0 z-50 bg-gradient-to-b from-pink-900/75 via-fuchsia-950/80 to-purple-950/85 flex items-center justify-center p-4">
+        <div class="relative bg-gradient-to-b from-pink-50 via-white to-amber-50 border-4 border-amber-300 rounded-3xl p-5 sm:p-6 max-w-lg w-full text-center shadow-2xl">
+          <span class="sparkle-float absolute -top-4 -left-3 text-3xl">✨</span>
+          <span class="sparkle-float absolute -top-4 -right-3 text-3xl" style="animation-delay:0.4s">💖</span>
+          <span class="sparkle-float absolute -bottom-3 left-6 text-2xl" style="animation-delay:0.8s">⭐</span>
+
+          <div class="inline-flex items-center gap-1.5 bg-amber-200 text-amber-950 border-2 border-amber-400 rounded-full px-4 py-1 text-xs sm:text-sm font-bold mb-2">
+            <span>🎉</span> <span id="lamis-stage-badge">Fase 1 Concluída!</span>
+          </div>
+
+          <!-- Ilustração SVG Kawaii da Princesa Lamis -->
+          <div class="flex justify-center my-1">
+            <div class="lamis-anim relative">
+              <svg viewBox="0 0 180 185" class="w-36 h-36 sm:w-44 sm:h-44 drop-shadow-lg">
+                <circle cx="90" cy="95" r="74" fill="#fce7f3" stroke="#f9a8d4" stroke-width="5"/>
+                <!-- Cabelo longo rosa-dourado -->
+                <path d="M44 76 Q90 20 136 76 L146 146 Q90 158 34 146 Z" fill="#f472b6" stroke="#ec4899" stroke-width="3"/>
+                <!-- Vestido rosa e branco -->
+                <path d="M56 124 L124 124 L148 176 L32 176 Z" fill="#fff" stroke="#f472b6" stroke-width="4"/>
+                <path d="M68 124 L112 124 L124 176 L56 176 Z" fill="#fbcfe8"/>
+                <circle cx="90" cy="134" r="7" fill="#fde047" stroke="#f59e0b" stroke-width="2"/>
+                <!-- Rosto -->
+                <circle cx="90" cy="84" r="34" fill="#fde6d8" stroke="#f5c7a3" stroke-width="2"/>
+                <!-- Franja -->
+                <path d="M56 76 Q90 42 124 76 Q106 60 90 64 Q74 60 56 76 Z" fill="#f9a8d4"/>
+                <!-- Olhos brilhantes -->
+                <circle cx="76" cy="86" r="5.5" fill="#4c1d95"/>
+                <circle cx="104" cy="86" r="5.5" fill="#4c1d95"/>
+                <circle cx="74" cy="84" r="2.2" fill="#fff"/>
+                <circle cx="102" cy="84" r="2.2" fill="#fff"/>
+                <!-- Bochechas -->
+                <ellipse cx="64" cy="96" rx="7" ry="4" fill="#fb7185" opacity="0.55"/>
+                <ellipse cx="116" cy="96" rx="7" ry="4" fill="#fb7185" opacity="0.55"/>
+                <!-- Sorriso -->
+                <path d="M80 98 Q90 109 100 98" fill="none" stroke="#be185d" stroke-width="3.5" stroke-linecap="round"/>
+                <!-- Coroa real dourada -->
+                <polygon points="56,56 64,28 90,46 116,28 124,56" fill="#fde047" stroke="#eab308" stroke-width="3.5" stroke-linejoin="round"/>
+                <circle cx="90" cy="48" r="5" fill="#ec4899"/>
+                <circle cx="66" cy="46" r="4" fill="#38bdf8"/>
+                <circle cx="114" cy="46" r="4" fill="#38bdf8"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="text-sm font-bold text-fuchsia-700 mb-1">👑 Princesa Lamis diz:</div>
+
+          <!-- Balão de fala com digitação -->
+          <div class="bg-white border-3 border-pink-300 rounded-2xl p-3.5 shadow-inner min-h-[74px] flex items-center justify-center">
+            <p id="lamis-speech" class="text-base sm:text-lg font-bold text-purple-900 leading-snug"></p>
+          </div>
+
+          <div class="mt-3 flex items-center justify-center gap-3 text-xs sm:text-sm font-bold text-purple-700">
+            <span class="bg-amber-100 px-3 py-1 rounded-full border border-amber-300">🪙 <span id="lamis-coins">0</span></span>
+            <span class="bg-pink-100 px-3 py-1 rounded-full border border-pink-300">⭐ <span id="lamis-score">0</span></span>
+            <button id="btn-lamis-voice" onclick="toggleVoice()" class="bg-purple-100 hover:bg-purple-200 px-3 py-1 rounded-full border border-purple-300 text-purple-800 cursor-pointer">
+              🗣️ Voz: ON
+            </button>
+          </div>
+
+          <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
+            <button onclick="replayCurrentFromLamis()" class="bubble-btn flex-1 py-2.5 rounded-2xl bg-pink-100 border-2 border-pink-300 text-pink-700 font-bold text-sm cursor-pointer">
+              🔄 Jogar de Novo
+            </button>
+            <button id="btn-next-stage" onclick="goToNextStage()" class="bubble-btn flex-[1.5] py-3 rounded-2xl bg-gradient-to-r from-pink-500 via-fuchsia-500 to-amber-400 border-3 border-white text-white font-bold text-base cursor-pointer">
+              Próxima Fase ➡️
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // ==================== ÁUDIO RETRÔ + VOZ OPCIONAL ====================
+    let muted = false;
+    let voiceEnabled = true;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playRetro(freq, dur = 0.1, type = 'square', vol = 0.06, slideTo = null) {
+      if (muted) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+
+    const sfx = {
+      jump: () => playRetro(330, 0.14, 'square', 0.05, 690),
+      doubleJump: () => playRetro(520, 0.14, 'triangle', 0.07, 980),
+      coin: () => { playRetro(987, 0.07, 'square', 0.05); setTimeout(() => playRetro(1318, 0.14, 'square', 0.05), 65); },
+      bump: () => playRetro(160, 0.09, 'triangle', 0.08, 95),
+      powerup: () => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playRetro(f, 0.11, 'square', 0.05), i * 70)); },
+      stomp: () => playRetro(260, 0.11, 'sawtooth', 0.06, 110),
+      checkpoint: () => { [587, 880, 1174].forEach((f, i) => setTimeout(() => playRetro(f, 0.12, 'triangle', 0.07), i * 85)); },
+      hurt: () => playRetro(240, 0.25, 'sawtooth', 0.07, 80),
+      win: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => playRetro(f, 0.16, 'triangle', 0.08), i * 100)); }
+    };
+
+    function toggleMute() {
+      muted = !muted;
+      document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊';
+      if (!muted) sfx.coin();
+    }
+
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      document.getElementById('btn-voice-label')?.remove();
+      document.getElementById('btn-lamis-voice').textContent = voiceEnabled ? '🗣️ Voz: ON' : '🗣️ Voz: OFF';
+    }
+
+    function speakLamis(text) {
+      if (!voiceEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'pt-BR';
+        utter.pitch = 1.45;
+        utter.rate = 1.05;
+        window.speechSynthesis.speak(utter);
+      } catch {}
+    }
+
+    // ==================== FRASES DA PRINCESA LAMIS (25 FASES) ====================
+    const LAMIS_QUOTES = [
+      "Parabéns, Rahaf! Sua primeira aventura real começou com muito brilho! ✨",
+      "Uau, que pulo elegante! O reino inteiro está aplaudindo você! 👏",
+      "Você passou pela fase 3 como uma verdadeira campeã! 👑",
+      "Que coragem, Rahaf! Até as nuvens sorriram para você! ☁️💖",
+      "Metade do primeiro ciclo vencido! Que tal um docinho real? 🧁",
+      "Seus saltos duplos parecem mágica pura, Rahaf! 🪄",
+      "Você derrotou os inimigos com tanta fofura que virou lenda! ⭐",
+      "Mais uma fase conquistada! O castelo está ficando pertinho! 🏰",
+      "Que reflexo incrível! Você brilha mais que moeda de ouro! 🪙",
+      "Fase 10 concluída! Você já é a estrela do Reino Encantado! 🌟",
+      "Nada para a Princesa Rahaf! Nem os ventos mais fortes! 🎀",
+      "Você encontrou o caminho certo com muita esperteza! 🗺️",
+      "Que equipe perfeita nós formamos, Rahaf! Vamos em frente! 💕",
+      "A cada fase você fica ainda mais forte e encantadora! 🌸",
+      "Quinze fases! Seu manto real agora tem glitter extra! ✨",
+      "Você saltou sobre os desafios como um unicórnio! 🦄",
+      "Que precisão! Nem um tropeço sequer na fase 16! 🎯",
+      "O céu mudou de cor para comemorar a sua vitória! 🌅",
+      "Você é a heroína mais doce de todos os tempos! 🍓",
+      "Vinte fases! O trono das estrelas está quase ao seu alcance! 👑",
+      "Que aventura emocionante! Respire e pegue mais moedas! 💎",
+      "Você domina cada plataforma com graça de princesa! 🩰",
+      "Só faltam duas fases! Estou torcendo com todo o coração! 📣",
+      "Penúltima fase vencida! Prepare a coroa dourada, Rahaf! 🏆",
+      "VOCÊ ZEROU AS 25 FASES! A Princesa Lamis te dá um abraço gigante! 🎉👑💖"
+    ];
+
+    // ==================== TEMAS POR FASE ====================
+    const THEMES = [
+      { name: 'Dia',           skyTop: '#7dd3fc', skyBot: '#fce7f3', hill: '#86efac', ground: '#4ade80', trim: '#bbf7d0', stars: false },
+      { name: 'Pôr do Sol',    skyTop: '#fb7185', skyBot: '#fde68a', hill: '#f9a8d4', ground: '#db2777', trim: '#fbcfe8', stars: false },
+      { name: 'Noite',         skyTop: '#0f172a', skyBot: '#312e81', hill: '#1e1b4b', ground: '#4c1d95', trim: '#a78bfa', stars: true },
+      { name: 'Reino Doce',    skyTop: '#f9a8d4', skyBot: '#fef3c7', hill: '#f5d0fe', ground: '#ec4899', trim: '#fde047', stars: false },
+      { name: 'Céu Estrelado', skyTop: '#1e1b4b', skyBot: '#831843', hill: '#3b0764', ground: '#701a75', trim: '#f0abfc', stars: true }
+    ];
+
+    // ==================== PROGRESSO SALVO ====================
+    const STORAGE_KEY = 'rahaf_princesa_save_v1';
+    function loadSave() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        return {
+          unlocked: Math.min(25, Math.max(1, raw.unlocked || 1)),
+          completed: Array.isArray(raw.completed) ? raw.completed : [],
+          coins: raw.coins || 0,
+          score: raw.score || 0
+        };
+      } catch {
+        return { unlocked: 1, completed: [], coins: 0, score: 0 };
+      }
+    }
+    let saveData = loadSave();
+    function persistSave() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch {}
+    }
+
+    // ==================== GERADOR DE 25 FASES ÚNICAS ====================
+    const TILE = 48;
+    function buildLevel(levelNum) {
+      const idx = levelNum - 1;
+      const theme = THEMES[idx % THEMES.length];
+      const lengthTiles = 46 + Math.min(34, idx * 1.4);
+      const worldW = Math.round(lengthTiles * TILE);
+      const groundRow = 11;
+      const worldH = 15 * TILE;
+
+      const gaps = new Set();
+      const gapCount = Math.min(8, 1 + Math.floor(idx / 3));
+      for (let g = 0; g < gapCount; g++) {
+        const start = 11 + g * 6 + (idx % 3);
+        const width = 2 + (idx >= 12 && g % 2 === 0 ? 1 : 0);
+        for (let t = start; t < start + width && t < lengthTiles - 7; t++) gaps.add(t);
+      }
+
+      const solids = [];
+      const addSolid = (tx, ty, w = 1, h = 1, kind = 'brick') => {
+        solids.push({ x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE, kind, bumped: 0 });
+      };
+
+      // Chão principal com buracos
+      for (let tx = 0; tx < lengthTiles; tx++) {
+        if (gaps.has(tx)) continue;
+        addSolid(tx, groundRow, 1, 4, 'ground');
+      }
+
+      const qBlocks = [];
+      const coins = [];
+      const enemies = [];
+      const checkpoints = [];
+      const powerups = [];
+
+      // Plataformas, blocos ? e moedas progressivas
+      for (let tx = 5; tx < lengthTiles - 8; tx += 4) {
+        const pattern = (tx + idx) % 5;
+        const py = groundRow - 3 - ((tx + idx) % 2);
+
+        if (pattern === 0) {
+          addSolid(tx, py, 3, 1, 'platform');
+          coins.push({ x: (tx + 1) * TILE + 12, y: (py - 1) * TILE + 8, r: 12, taken: false });
+        } else if (pattern === 1) {
+          qBlocks.push({
+            x: tx * TILE, y: (groundRow - 3) * TILE, w: TILE, h: TILE,
+            used: false, bumped: 0,
+            reward: (tx % 8 === 1) ? (idx % 2 === 0 ? 'crown' : 'star') : 'coin'
+          });
+        } else if (pattern === 2) {
+          addSolid(tx, groundRow - 1, 1, 1, 'brick');
+          coins.push({ x: tx * TILE + 12, y: (groundRow - 2) * TILE + 8, r: 12, taken: false });
+        } else if (pattern === 3 && !gaps.has(tx)) {
+          const speed = (68 + idx * 4.5) * (tx % 2 === 0 ? 1 : -1);
+          enemies.push({
+            x: tx * TILE + 8, y: (groundRow - 1) * TILE + 6,
+            w: 36, h: 36, vx: speed, alive: true,
+            kind: idx >= 10 && tx % 3 === 0 ? 'beetle' : 'goomba'
+          });
+        } else if (pattern === 4) {
+          coins.push({ x: tx * TILE + 12, y: (groundRow - 2) * TILE + 8, r: 12, taken: false });
+        }
+      }
+
+      // Checkpoints no meio e 3/4 da fase
+      const cp1 = Math.floor(lengthTiles * 0.38);
+      const cp2 = Math.floor(lengthTiles * 0.72);
+      [cp1, cp2].forEach(cp => {
+        if (!gaps.has(cp)) {
+          checkpoints.push({ x: cp * TILE + 14, y: (groundRow - 2) * TILE, w: 24, h: groundRow * TILE - (groundRow - 2) * TILE, reached: false });
+        }
+      });
+
+      // Portal / Bandeira de fim de fase
+      const goal = {
+        x: (lengthTiles - 4) * TILE,
+        y: (groundRow - 4) * TILE,
+        w: 44,
+        h: 4 * TILE
+      };
+
+      return {
+        levelNum,
+        theme,
+        worldW,
+        worldH,
+        groundY: groundRow * TILE,
+        solids,
+        qBlocks,
+        coins,
+        enemies,
+        powerups,
+        checkpoints,
+        goal,
+        spawn: { x: 2 * TILE, y: (groundRow - 2) * TILE }
+      };
+    }
+
+    // ==================== ESTADO DO JOGO ====================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    let currentLevelNum = saveData.unlocked;
+    let level = buildLevel(currentLevelNum);
+    let sessionCoins = saveData.coins;
+    let sessionScore = saveData.score;
+    let lives = 5;
+    let gameState = 'menu'; // menu | playing | paused | cutScene | gameover
+    let typingTimer = null;
+
+    const player = {
+      x: 96, y: 300, w: 34, h: 44,
+      vx: 0, vy: 0,
+      facing: 1,
+      onGround: false,
+      coyoteTimer: 0,
+      jumpBuffer: 0,
+      jumpsLeft: 2,
+      invuln: 0,
+      power: null, // null | 'crown' | 'star'
+      powerTimer: 0,
+      checkpoint: null,
+      animTime: 0
+    };
+
+    const camera = { x: 0, y: 0 };
+    const particles = [];
+    const keys = { left: false, right: false, jumpHeld: false };
+
+    function resizeCanvas() {
+      const wrap = document.getElementById('canvas-wrap');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(wrap.clientWidth * dpr));
+      canvas.height = Math.max(1, Math.floor(wrap.clientHeight * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function spawnParticles(x, y, color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 60 + Math.random() * 170;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 60,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8,
+          size: 3 + Math.random() * 4,
+          color
+        });
+      }
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-level').textContent = `Fase ${currentLevelNum}/25`;
+      document.getElementById('hud-coins').textContent = sessionCoins;
+      document.getElementById('hud-lives').textContent = lives;
+      document.getElementById('hud-score').textContent = sessionScore;
+
+      const pEl = document.getElementById('hud-power');
+      if (player.power) {
+        pEl.classList.remove('hidden');
+        pEl.classList.add('flex');
+        document.getElementById('hud-power-icon').textContent = player.power === 'crown' ? '👑' : '⭐';
+        document.getElementById('hud-power-label').textContent = player.power === 'crown' ? 'Coroa' : 'Estrela';
+      } else {
+        pEl.classList.add('hidden');
+        pEl.classList.remove('flex');
+      }
+    }
+
+    function loadLevel(num, keepCheckpoint = false) {
+      currentLevelNum = Math.min(25, Math.max(1, num));
+      level = buildLevel(currentLevelNum);
+      const sp = (keepCheckpoint && player.checkpoint) ? player.checkpoint : level.spawn;
+      player.x = sp.x;
+      player.y = sp.y;
+      player.vx = 0;
+      player.vy = 0;
+      player.jumpsLeft = 2;
+      player.coyoteTimer = 0;
+      player.invuln = 1.0;
+      if (!keepCheckpoint) {
+        player.checkpoint = null;
+        player.power = null;
+        player.powerTimer = 0;
+      }
+      camera.x = Math.max(0, player.x - 200);
+      updateHUD();
+    }
+
+    function startGame() {
+      ensureAudio();
+      sfx.powerup();
+      document.getElementById('start-overlay').classList.add('hidden-panel');
+      gameState = 'playing';
+      loadLevel(saveData.unlocked);
+    }
+
+    function restartLevel() {
+      playRetro(440, 0.1, 'triangle', 0.06);
+      loadLevel(currentLevelNum, false);
+      if (gameState === 'paused' || gameState === 'gameover') {
+        document.getElementById('status-overlay').classList.add('hidden-panel');
+        gameState = 'playing';
+      }
+    }
+
+    function togglePause() {
+      if (gameState === 'playing') {
+        gameState = 'paused';
+        document.getElementById('status-icon').textContent = '⏸️';
+        document.getElementById('status-title').textContent = 'Jogo Pausado';
+        document.getElementById('status-desc').textContent = `Fase ${currentLevelNum} • ${level.theme.name}`;
+        document.getElementById('status-primary-btn').textContent = 'Continuar';
+        document.getElementById('status-overlay').classList.remove('hidden-panel');
+      } else if (gameState === 'paused') {
+        document.getElementById('status-overlay').classList.add('hidden-panel');
+        gameState = 'playing';
+      }
+    }
+
+    function resumeOrRetry() {
+      document.getElementById('status-overlay').classList.add('hidden-panel');
+      if (gameState === 'gameover') {
+        lives = 5;
+        loadLevel(currentLevelNum, false);
+      }
+      gameState = 'playing';
+    }
+
+    function showGameOver() {
+      gameState = 'gameover';
+      document.getElementById('status-icon').textContent = '💫';
+      document.getElementById('status-title').textContent = 'Fim das Vidas!';
+      document.getElementById('status-desc').textContent = 'A Princesa Rahaf não desiste! Tente novamente.';
+      document.getElementById('status-primary-btn').textContent = 'Tentar de Novo';
+      document.getElementById('status-overlay').classList.remove('hidden-panel');
+    }
+
+    // ==================== SELEÇÃO DE FASES ====================
+    function openLevelSelect() {
+      const grid = document.getElementById('levels-grid');
+      grid.innerHTML = '';
+      for (let i = 1; i <= 25; i++) {
+        const unlocked = i <= saveData.unlocked;
+        const done = saveData.completed.includes(i);
+        const btn = document.createElement('button');
+        btn.disabled = !unlocked;
+        btn.className = `py-2.5 rounded-2xl font-bold text-sm border-2 flex flex-col items-center justify-center ${
+          !unlocked
+            ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+            : done
+              ? 'bubble-btn bg-gradient-to-b from-amber-200 to-pink-200 text-pink-900 border-amber-400 cursor-pointer'
+              : 'bubble-btn bg-pink-50 text-pink-700 border-pink-300 cursor-pointer'
+        }`;
+        btn.innerHTML = `<span>${unlocked ? i : '🔒'}</span><span class="text-[10px]">${done ? '👑' : unlocked ? '★' : ''}</span>`;
+        if (unlocked) {
+          btn.onclick = () => {
+            closeLevelSelect();
+            document.getElementById('start-overlay').classList.add('hidden-panel');
+            document.getElementById('status-overlay').classList.add('hidden-panel');
+            document.getElementById('lamis-overlay').classList.add('hidden-panel');
+            lives = Math.max(lives, 3);
+            loadLevel(i, false);
+            gameState = 'playing';
+          };
+        }
+        grid.appendChild(btn);
+      }
+      document.getElementById('levels-progress-text').textContent =
+        `Concluídas: ${saveData.completed.length}/25 • Desbloqueadas: ${saveData.unlocked}/25`;
+      document.getElementById('levels-overlay').classList.remove('hidden-panel');
+    }
+
+    function closeLevelSelect() {
+      document.getElementById('levels-overlay').classList.add('hidden-panel');
+    }
+
+    function resetProgress() {
+      saveData = { unlocked: 1, completed: [], coins: 0, score: 0 };
+      persistSave();
+      sessionCoins = 0;
+      sessionScore = 0;
+      lives = 5;
+      updateHUD();
+      openLevelSelect();
+    }
+
+    // ==================== CUT-SCENE DA PRINCESA LAMIS ====================
+    function triggerLevelComplete() {
+      gameState = 'cutScene';
+      sfx.win();
+      sessionScore += 500 + currentLevelNum * 25;
+
+      if (!saveData.completed.includes(currentLevelNum)) saveData.completed.push(currentLevelNum);
+      if (currentLevelNum < 25) saveData.unlocked = Math.max(saveData.unlocked, currentLevelNum + 1);
+      saveData.coins = sessionCoins;
+      saveData.score = sessionScore;
+      persistSave();
+      updateHUD();
+
+      const quote = LAMIS_QUOTES[currentLevelNum - 1] || LAMIS_QUOTES[0];
+      document.getElementById('lamis-stage-badge').textContent =
+        currentLevelNum === 25 ? 'Reino Completo • Fase 25!' : `Fase ${currentLevelNum} Concluída!`;
+      document.getElementById('lamis-coins').textContent = sessionCoins;
+      document.getElementById('lamis-score').textContent = sessionScore;
+
+      const nextBtn = document.getElementById('btn-next-stage');
+      nextBtn.textContent = currentLevelNum < 25 ? `Ir para Fase ${currentLevelNum + 1} ➡️` : '🎊 Recomeçar Fase 1';
+
+      const speechEl = document.getElementById('lamis-speech');
+      speechEl.textContent = '';
+      clearInterval(typingTimer);
+      let idx = 0;
+      typingTimer = setInterval(() => {
+        speechEl.textContent += quote[idx];
+        idx++;
+        if (idx >= quote.length) clearInterval(typingTimer);
+      }, 28);
+
+      speakLamis(quote);
+      document.getElementById('lamis-overlay').classList.remove('hidden-panel');
+    }
+
+    function replayCurrentFromLamis() {
+      clearInterval(typingTimer);
+      document.getElementById('lamis-overlay').classList.add('hidden-panel');
+      loadLevel(currentLevelNum, false);
+      gameState = 'playing';
+    }
+
+    function goToNextStage() {
+      clearInterval(typingTimer);
+      document.getElementById('lamis-overlay').classList.add('hidden-panel');
+      const next = currentLevelNum < 25 ? currentLevelNum + 1 : 1;
+      loadLevel(next, false);
+      gameState = 'playing';
+    }
+
+    // ==================== CONTROLES TECLADO & TOUCH ====================
+    function triggerJumpInput() {
+      if (gameState !== 'playing') return;
+      player.jumpBuffer = 0.14;
+      keys.jumpHeld = true;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = true;
+      if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = true;
+      if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) triggerJumpInput();
+      }
+      if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) keys.left = false;
+      if (['ArrowRight', 'KeyD'].includes(e.code)) keys.right = false;
+      if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) keys.jumpHeld = false;
+    });
+
+    function bindTouchBtn(id, onDown, onUp) {
+      const el = document.getElementById(id);
+      const down = (e) => { e.preventDefault(); el.classList.add('pressed'); onDown(); };
+      const up = (e) => { e.preventDefault(); el.classList.remove('pressed'); onUp(); };
+      el.addEventListener('pointerdown', down);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+      el.addEventListener('pointerleave', up);
+    }
+    bindTouchBtn('touch-left', () => { keys.left = true; }, () => { keys.left = false; });
+    bindTouchBtn('touch-right', () => { keys.right = true; }, () => { keys.right = false; });
+    bindTouchBtn('touch-jump', triggerJumpInput, () => { keys.jumpHeld = false; });
+
+    // ==================== FÍSICA & COLISÕES AABB ====================
+    function aabb(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function damagePlayer() {
+      if (player.invuln > 0 || player.power === 'star') return;
+      if (player.power === 'crown') {
+        player.power = null;
+        player.powerTimer = 0;
+        player.invuln = 1.4;
+        sfx.hurt();
+        updateHUD();
+        return;
+      }
+      lives--;
+      sfx.hurt();
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#fb7185', 14);
+      updateHUD();
+      if (lives <= 0) {
+        showGameOver();
+      } else {
+        loadLevel(currentLevelNum, true);
+      }
+    }
+
+    function updatePhysics(dt) {
+      if (gameState !== 'playing') return;
+
+      const accel = 1850;
+      const maxSpeed = player.power === 'crown' ? 355 : 305;
+      const friction = player.onGround ? 1550 : 620;
+
+      if (keys.left && !keys.right) {
+        player.vx = Math.max(-maxSpeed, player.vx - accel * dt);
+        player.facing = -1;
+      } else if (keys.right && !keys.left) {
+        player.vx = Math.min(maxSpeed, player.vx + accel * dt);
+        player.facing = 1;
+      } else {
+        if (Math.abs(player.vx) <= friction * dt) player.vx = 0;
+        else player.vx -= Math.sign(player.vx) * friction * dt;
+      }
+
+      // Coyote time & jump buffer
+      if (player.onGround) {
+        player.coyoteTimer = 0.12;
+        player.jumpsLeft = 2;
+      } else {
+        player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+      }
+
+      if (player.jumpBuffer > 0) {
+        player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+        if (player.coyoteTimer > 0) {
+          player.vy = -660;
+          player.onGround = false;
+          player.coyoteTimer = 0;
+          player.jumpBuffer = 0;
+          player.jumpsLeft = 1;
+          sfx.jump();
+          spawnParticles(player.x + player.w / 2, player.y + player.h, '#fff', 6);
+        } else if (player.jumpsLeft > 0) {
+          player.vy = -600;
+          player.jumpsLeft--;
+          player.jumpBuffer = 0;
+          sfx.doubleJump();
+          spawnParticles(player.x + player.w / 2, player.y + player.h, '#fde047', 10);
+        }
+      }
+
+      // Pulo variável ao soltar botão
+      if (!keys.jumpHeld && player.vy < -240) {
+        player.vy += 1200 * dt;
+      }
+
+      const gravity = 1580;
+      player.vy = Math.min(820, player.vy + gravity * dt);
+
+      // Eixo X
+      player.x += player.vx * dt;
+      player.x = Math.max(0, Math.min(level.worldW - player.w, player.x));
+
+      const allBlocks = [...level.solids, ...level.qBlocks];
+      for (const b of allBlocks) {
+        if (aabb(player, b)) {
+          if (player.vx > 0) player.x = b.x - player.w;
+          else if (player.vx < 0) player.x = b.x + b.w;
+          player.vx = 0;
+        }
+      }
+
+      // Eixo Y
+      player.y += player.vy * dt;
+      player.onGround = false;
+      for (const b of allBlocks) {
+        if (aabb(player, b)) {
+          if (player.vy > 0) {
+            player.y = b.y - player.h;
+            player.vy = 0;
+            player.onGround = true;
+          } else if (player.vy < 0) {
+            player.y = b.y + b.h;
+            player.vy = 0;
+            if (level.qBlocks.includes(b) && !b.used) {
+              b.used = true;
+              b.bumped = 0.16;
+              sfx.bump();
+              if (b.reward === 'coin') {
+                sessionCoins++;
+                sessionScore += 100;
+                sfx.coin();
+                spawnParticles(b.x + b.w / 2, b.y, '#fde047', 8);
+              } else {
+                level.powerups.push({
+                  x: b.x + 8, y: b.y - 34, w: 32, h: 32,
+                  vx: b.reward === 'star' ? 120 : 0, vy: -220,
+                  kind: b.reward
+                });
+              }
+              updateHUD();
+            }
+          }
+        }
+      }
+
+      // Queda em buraco
+      if (player.y > level.worldH + 80) {
+        player.power = null;
+        player.invuln = 0;
+        damagePlayer();
+        return;
+      }
+
+      // Timers
+      if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+      if (player.powerTimer > 0) {
+        player.powerTimer -= dt;
+        if (player.powerTimer <= 0) {
+          player.power = null;
+          updateHUD();
+        }
+      }
+      if (Math.abs(player.vx) > 20 && player.onGround) player.animTime += dt * 11;
+      else player.animTime = 0;
+
+      for (const qb of level.qBlocks) if (qb.bumped > 0) qb.bumped = Math.max(0, qb.bumped - dt);
+
+      // Moedas
+      for (const c of level.coins) {
+        if (c.taken) continue;
+        const box = { x: c.x - c.r, y: c.y - c.r, w: c.r * 2, h: c.r * 2 };
+        if (aabb(player, box)) {
+          c.taken = true;
+          sessionCoins++;
+          sessionScore += 50;
+          sfx.coin();
+          spawnParticles(c.x, c.y, '#fde047', 7);
+          updateHUD();
+        }
+      }
+
+      // Power-ups
+      for (let i = level.powerups.length - 1; i >= 0; i--) {
+        const p = level.powerups[i];
+        p.vy = Math.min(600, p.vy + 900 * dt);
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        for (const s of level.solids) {
+          if (aabb(p, s) && p.vy > 0) {
+            p.y = s.y - p.h;
+            p.vy = p.kind === 'star' ? -280 : 0;
+          }
+        }
+        if (aabb(player, p)) {
+          player.power = p.kind;
+          player.powerTimer = p.kind === 'star' ? 9 : 18;
+          sessionScore += 250;
+          sfx.powerup();
+          spawnParticles(p.x + 16, p.y + 16, '#f472b6', 14);
+          level.powerups.splice(i, 1);
+          updateHUD();
+        }
+      }
+
+      // Checkpoints
+      for (const cp of level.checkpoints) {
+        if (!cp.reached && aabb(player, cp)) {
+          cp.reached = true;
+          player.checkpoint = { x: cp.x, y: level.groundY - player.h - 4 };
+          sessionScore += 150;
+          sfx.checkpoint();
+          spawnParticles(cp.x + 12, cp.y + 20, '#4ade80', 12);
+          updateHUD();
+        }
+      }
+
+      // Inimigos
+      for (const e of level.enemies) {
+        if (!e.alive) continue;
+        e.x += e.vx * dt;
+        if (e.x < 24 || e.x > level.worldW - 60) e.vx *= -1;
+        // Virar na borda de buraco
+        const footX = e.vx > 0 ? e.x + e.w + 4 : e.x - 4;
+        const hasGround = level.solids.some(s => footX >= s.x && footX <= s.x + s.w && Math.abs(s.y - (e.y + e.h)) < 10);
+        if (!hasGround) e.vx *= -1;
+
+        if (aabb(player, e)) {
+          const stomping = player.vy > 0 && player.y + player.h - player.vy * dt <= e.y + 16;
+          if (stomping || player.power === 'star') {
+            e.alive = false;
+            player.vy = -460;
+            sessionScore += 200;
+            sfx.stomp();
+            spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#f472b6', 12);
+            updateHUD();
+          } else {
+            damagePlayer();
+          }
+        }
+      }
+
+      // Bandeira / Portal de fim de fase
+      if (aabb(player, level.goal)) {
+        triggerLevelComplete();
+      }
+
+      // Câmera suave
+      const viewW = canvas.clientWidth;
+      const targetCam = Math.max(0, Math.min(level.worldW - viewW, player.x - viewW * 0.35));
+      camera.x += (targetCam - camera.x) * Math.min(1, dt * 8);
+
+      // Partículas
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.vy += 420 * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    // ==================== RENDERIZAÇÃO COM PARALAXE ====================
+    function render() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const t = level.theme;
+
+      // Céu
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, t.skyTop);
+      grad.addColorStop(1, t.skyBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Estrelas em temas noturnos
+      if (t.stars) {
+        ctx.fillStyle = '#fef08a';
+        for (let i = 0; i < 36; i++) {
+          const sx = ((i * 197 - camera.x * 0.08) % w + w) % w;
+          const sy = (i * 53) % (h * 0.55);
+          ctx.fillRect(sx, sy, 2.5, 2.5);
+        }
+      }
+
+      // Paralaxe de colinas
+      ctx.fillStyle = t.hill;
+      for (let i = -1; i < 8; i++) {
+        const hx = i * 260 - (camera.x * 0.25) % 260;
+        ctx.beginPath();
+        ctx.arc(hx + 130, h * 0.84, 150, Math.PI, 0);
+        ctx.fill();
+      }
+
+      const scaleY = h / level.worldH;
+      ctx.save();
+      ctx.translate(-camera.x, 0);
+      ctx.scale(1, scaleY);
+
+      // Blocos sólidos
+      for (const s of level.solids) {
+        if (s.kind === 'ground') {
+          ctx.fillStyle = t.ground;
+          ctx.fillRect(s.x, s.y, s.w, s.h);
+          ctx.fillStyle = t.trim;
+          ctx.fillRect(s.x, s.y, s.w, 10);
+        } else if (s.kind === 'platform') {
+          ctx.fillStyle = '#f472b6';
+          ctx.fillRect(s.x, s.y, s.w, 18);
+          ctx.fillStyle = '#fbcfe8';
+          ctx.fillRect(s.x, s.y, s.w, 6);
+        } else {
+          ctx.fillStyle = '#fb923c';
+          ctx.fillRect(s.x, s.y, s.w, s.h);
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(s.x + 1.5, s.y + 1.5, s.w - 3, s.h - 3);
+        }
+      }
+
+      // Blocos de interrogação
+      for (const qb of level.qBlocks) {
+        const yOff = qb.bumped > 0 ? -10 : 0;
+        ctx.fillStyle = qb.used ? '#cbd5e1' : '#facc15';
+        ctx.fillRect(qb.x, qb.y + yOff, qb.w, qb.h);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(qb.x + 2, qb.y + yOff + 2, qb.w - 4, qb.h - 4);
+        ctx.fillStyle = qb.used ? '#64748b' : '#92400e';
+        ctx.font = 'bold 26px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(qb.used ? '•' : '?', qb.x + qb.w / 2, qb.y + yOff + 34);
+      }
+
+      // Moedas
+      const pulse = Math.sin(performance.now() * 0.008) * 3;
+      for (const c of level.coins) {
+        if (c.taken) continue;
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.ellipse(c.x, c.y, Math.max(5, 11 + pulse * 0.4), 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      // Power-ups
+      for (const p of level.powerups) {
+        ctx.font = '30px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.kind === 'crown' ? '👑' : '⭐', p.x + 16, p.y + 28);
+      }
+
+      // Checkpoints
+      for (const cp of level.checkpoints) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(cp.x, cp.y, 6, cp.h);
+        ctx.fillStyle = cp.reached ? '#22c55e' : '#f472b6';
+        ctx.beginPath();
+        ctx.moveTo(cp.x + 6, cp.y + 6);
+        ctx.lineTo(cp.x + 38, cp.y + 18);
+        ctx.lineTo(cp.x + 6, cp.y + 32);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Bandeira / Portal de fim de fase
+      const g = level.goal;
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(g.x, g.y, 8, g.h);
+      ctx.fillStyle = '#ec4899';
+      ctx.beginPath();
+      ctx.moveTo(g.x + 8, g.y + 8);
+      ctx.lineTo(g.x + 56, g.y + 28);
+      ctx.lineTo(g.x + 8, g.y + 52);
+      ctx.closePath();
+      ctx.fill();
+      ctx.font = '26px sans-serif';
+      ctx.fillText('👑', g.x + 4, g.y - 6);
+
+      // Inimigos
+      for (const e of level.enemies) {
+        if (!e.alive) continue;
+        ctx.fillStyle = e.kind === 'beetle' ? '#7c3aed' : '#fb7185';
+        ctx.beginPath();
+        ctx.roundRect(e.x, e.y, e.w, e.h, 12);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(e.x + 7, e.y + 10, 6, 7);
+        ctx.fillRect(e.x + 23, e.y + 10, 6, 7);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(e.x + 9, e.y + 12, 3, 4);
+        ctx.fillRect(e.x + 25, e.y + 12, 3, 4);
+      }
+
+      // Princesa Rahaf
+      if (player.invuln <= 0 || Math.floor(player.invuln * 14) % 2 === 0) {
+        const bob = Math.sin(player.animTime) * 3;
+        ctx.save();
+        ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
+        ctx.scale(player.facing, 1);
+
+        // Vestido
+        ctx.fillStyle = player.power === 'star' ? '#fde047' : '#ec4899';
+        ctx.beginPath();
+        ctx.moveTo(-11, 2);
+        ctx.lineTo(11, 2);
+        ctx.lineTo(18, 22);
+        ctx.lineTo(-18, 22);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cabeça
+        ctx.fillStyle = '#fde0c8';
+        ctx.beginPath();
+        ctx.arc(0, -8 + bob * 0.5, 13, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cabelo
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.arc(0, -12 + bob * 0.5, 13, Math.PI, 0);
+        ctx.fill();
+
+        // Olho
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(4, -9 + bob * 0.5, 3.5, 4.5);
+
+        // Coroa (sempre ou brilhando maior com power-up)
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(-10, -20 + bob * 0.5);
+        ctx.lineTo(-6, -30 + bob * 0.5);
+        ctx.lineTo(0, -23 + bob * 0.5);
+        ctx.lineTo(6, -30 + bob * 0.5);
+        ctx.lineTo(10, -20 + bob * 0.5);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // Partículas
+      for (const pt of particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - lastTime) / 1000);
+      lastTime = now;
+      updatePhysics(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    updateHUD();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
